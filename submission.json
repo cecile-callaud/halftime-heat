@@ -1,0 +1,5 @@
+{
+  "deploy_url": "https://REPLACE-ME.run.app",
+  "authors": ["REPLACE_WITH_YOUR_UNI"],
+  "path": "text2sql"
+}

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halftime Heat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega@5"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
+<style>
+  :root {
+    --bg: #0c1220; --panel: #131b2e; --line: #24304a; --text: #e8ecf4; --muted: #8e9ab3;
+    --heat: #ff6b35; --gold: #f5c542; --cool: #4cc9f0; --ok: #7bd389;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 Inter, system-ui, sans-serif; }
+  body::before { /* yard lines */
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .05;
+    background: repeating-linear-gradient(90deg, #fff 0 1px, transparent 1px 10%);
+  }
+  .wrap { max-width: 940px; margin: 0 auto; padding: 32px 16px 140px; position: relative; }
+  header h1 { font: 44px/1 "Archivo Black", sans-serif; margin: 0; letter-spacing: -.5px; }
+  header h1 span { color: var(--heat); }
+  .tagline { color: var(--muted); font-size: 17px; margin: 10px 0 24px; max-width: 680px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--gold); }
+  .card p, .card ul { margin: 0; color: var(--muted); font-size: 14px; }
+  .card ul { padding-left: 18px; }
+  .scoreboard { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 6px; }
+  .scoreboard span { font: 12px "JetBrains Mono", monospace; padding: 4px 8px; border-radius: 6px;
+                     background: #0a0f1b; border: 1px solid var(--line); color: var(--muted); }
+  .scoreboard span.hot { color: var(--heat); border-color: var(--heat); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 8px; }
+  .chip { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 999px;
+          padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+  .chip:hover { border-color: var(--heat); color: var(--heat); }
+  .note { font-size: 12px; color: var(--muted); }
+  #log { margin-top: 28px; display: flex; flex-direction: column; gap: 18px; }
+  .msg { border-radius: 12px; padding: 14px 16px; }
+  .user { align-self: flex-end; background: #1d2a46; max-width: 80%; }
+  .bot { background: var(--panel); border: 1px solid var(--line); }
+  .bot .answer p:first-child { margin-top: 0; }
+  .bot .answer p:last-child { margin-bottom: 0; }
+  .bot blockquote { border-left: 3px solid var(--heat); margin: 8px 0; padding: 2px 12px; color: #c9d1e3; }
+  .chart { background: #fff; border-radius: 10px; padding: 10px; margin-top: 12px; }
+  details { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 8px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .call { margin: 10px 0; }
+  .call .name { font: 500 12px "JetBrains Mono", monospace; color: var(--cool); }
+  pre { background: #0a0f1b; border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow-x: auto;
+        font: 12px/1.5 "JetBrains Mono", monospace; color: #cfd6e6; white-space: pre-wrap; margin: 4px 0; }
+  table { border-collapse: collapse; font: 12px "JetBrains Mono", monospace; margin: 4px 0; display: block; overflow-x: auto; }
+  th, td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; max-width: 420px; }
+  th { color: var(--gold); }
+  .err { color: var(--heat); }
+  form { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 16px 18px;
+         background: linear-gradient(transparent, var(--bg) 30%); }
+  form .bar { max-width: 940px; margin: 0 auto; display: flex; gap: 8px; }
+  input { flex: 1; background: var(--panel); border: 1px solid var(--line); color: var(--text);
+          border-radius: 10px; padding: 13px 14px; font: inherit; min-width: 0; }
+  input:focus { outline: none; border-color: var(--heat); }
+  button.send { background: var(--heat); color: #0c1220; border: 0; border-radius: 10px; padding: 0 18px;
+                font: 600 14px Inter, sans-serif; cursor: pointer; }
+  button.send:disabled { opacity: .5; }
+  .thinking { color: var(--muted); font-style: italic; }
+  @media (max-width: 600px) { header h1 { font-size: 34px; } .user { max-width: 92%; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Halftime <span>Heat</span></h1>
+    <p class="tagline">Was the internet harsher on Bad Bunny's Spanish-language halftime show than on the
+      eleven before it? Ask questions about 14,784 YouTube comments under every Super Bowl halftime show
+      from 2015 to 2026.</p>
+
+    <div class="cards">
+      <div class="card"><h3>What it explores</h3>
+        <p>The most relevant comments under each official NFL halftime video, labeled for language,
+          sentiment, hostility, identity attacks, politics and talk about the show's language.</p></div>
+      <div class="card"><h3>Who it's for</h3>
+        <p>Journalists, music and culture researchers, and students curious how audience backlash
+          against artists plays out online, and how much of it is about identity versus the music.</p></div>
+      <div class="card"><h3>How to use it</h3>
+        <ul><li>Ask in plain English or French.</li>
+          <li>Name artists however you like ("JLo", "Benito", "Riri").</li>
+          <li>Open "Show work" to see every SQL query.</li></ul></div>
+      <div class="card"><h3>What it can't tell you</h3>
+        <p>What "Americans" think. This is YouTube's top ~1,200 comments per video, after moderation.
+          It will say so when a question goes beyond the data.</p></div>
+    </div>
+
+    <div class="scoreboard" id="board"></div>
+
+    <div class="chips" id="chips"></div>
+    <p class="note">Content note: answers quote real comments, some of which are offensive.</p>
+  </header>
+
+  <div id="log"></div>
+</div>
+
+<form id="form">
+  <div class="bar">
+    <input id="q" autocomplete="off" placeholder="Ask about the comments…">
+    <button class="send" id="send">Ask</button>
+  </div>
+</form>
+
+<script>
+const SHOWS = ["2015 Katy Perry","2016 Coldplay","2017 Lady Gaga","2018 Justin Timberlake","2019 Maroon 5",
+  "2020 Shakira & J.Lo","2021 The Weeknd","2022 Dr. Dre","2023 Rihanna","2024 Usher","2025 Kendrick Lamar","2026 Bad Bunny"];
+const HOT = ["2020 Shakira & J.Lo", "2026 Bad Bunny"];
+const SAMPLES = [
+  "Were comments on Bad Bunny's show more xenophobic than on the other 11 shows?",
+  "Did hostile comments about Bad Bunny get more likes than friendly ones?",
+  "Compare Shakira & J.Lo in 2020 with Bad Bunny in 2026: language complaints, politics, identity attacks.",
+  "What share of comments are in Spanish for each show?",
+  "Is the hate about the music or about who he is?",
+  "Do Americans think Bad Bunny should not have performed?",
+];
+document.getElementById("board").innerHTML =
+  SHOWS.map(s => `<span class="${HOT.includes(s) ? "hot" : ""}">${s}</span>`).join("");
+const chips = document.getElementById("chips");
+SAMPLES.forEach(s => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chip"; b.textContent = s;
+  b.onclick = () => { document.getElementById("q").value = s; ask(); };
+  chips.appendChild(b);
+});
+
+let sessionId = null;
+const log = document.getElementById("log");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function renderResult(raw) {
+  let r; try { r = JSON.parse(raw); } catch { return `<pre>${esc(String(raw).slice(0, 3000))}</pre>`; }
+  if (r.error) return `<pre class="err">${esc(r.error)}</pre>`;
+  if (r.columns && r.rows) {
+    const head = r.columns.map(c => `<th>${esc(c)}</th>`).join("");
+    const body = r.rows.slice(0, 20).map(row => `<tr>${row.map(v => `<td>${esc(v ?? "NULL")}</td>`).join("")}</tr>`).join("");
+    const more = r.rows.length > 20 || r.truncated ? `<div class="note">…more rows</div>` : "";
+    return `<table><tr>${head}</tr>${body}</table>${more}`;
+  }
+  if (r.chart) return `<div class="note">Chart with ${r.rows} rows (shown above).</div>`;
+  return `<pre>${esc(JSON.stringify(r, null, 1).slice(0, 1500))}</pre>`;
+}
+
+function renderCall(c) {
+  const args = c.args.query ? `<pre>${esc(c.args.query)}</pre>`
+             : Object.keys(c.args).length ? `<pre>${esc(JSON.stringify(c.args))}</pre>` : "";
+  const brief = ["read_mappings", "read_glossary"].includes(c.name)
+    ? `<div class="note">${c.name === "read_glossary" ? "Read the glossary of definitions and limits." : "Read the table and column descriptions."}</div>`
+    : renderResult(c.result);
+  return `<div class="call"><div class="name">${esc(c.agent)} → ${esc(c.name)}</div>${args}${brief}</div>`;
+}
+
+async function ask() {
+  const input = document.getElementById("q"), send = document.getElementById("send");
+  const message = input.value.trim(); if (!message) return;
+  input.value = ""; send.disabled = true;
+  log.insertAdjacentHTML("beforeend", `<div class="msg user">${esc(message)}</div>`);
+  const bot = document.createElement("div");
+  bot.className = "msg bot"; bot.innerHTML = `<div class="thinking">Reading the comments…</div>`;
+  log.appendChild(bot); bot.scrollIntoView({behavior: "smooth"});
+  try {
+    const res = await fetch("/chat", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({message, session_id: sessionId})});
+    const data = await res.json();
+    sessionId = data.session_id;
+    bot.innerHTML = `<div class="answer">${marked.parse(data.response || "")}</div>`;
+    for (const c of data.tool_calls.filter(c => c.name === "show_chart")) {
+      try {
+        const r = JSON.parse(c.result);
+        if (r.chart) { const div = document.createElement("div"); div.className = "chart";
+          bot.appendChild(div); vegaEmbed(div, r.chart, {actions: false}); }
+      } catch {}
+    }
+    if (data.tool_calls.length) {
+      bot.insertAdjacentHTML("beforeend",
+        `<details><summary>Show work (${data.tool_calls.length} tool calls)</summary>${data.tool_calls.map(renderCall).join("")}</details>`);
+    }
+  } catch (e) {
+    bot.innerHTML = `<span class="err">Request failed: ${esc(e)}</span>`;
+  }
+  send.disabled = false; input.focus();
+}
+document.getElementById("form").onsubmit = e => { e.preventDefault(); ask(); };
+</script>
+</body>
+</html>

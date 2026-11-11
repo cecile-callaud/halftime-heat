@@ -1,0 +1,20 @@
+[project]
+name = "halftime-heat"
+version = "0.1.0"
+description = "Text2SQL agent over YouTube comments on Super Bowl halftime shows"
+requires-python = ">=3.12"
+dependencies = [
+    "duckdb>=1.2",
+    "fastapi>=0.115",
+    "openai-agents[litellm]>=0.4",
+    "uvicorn>=0.30",
+]
+
+[dependency-groups]
+build = [
+    "google-api-python-client>=2.0",
+    "pandas>=2.2",
+]
+
+[tool.uv]
+default-groups = ["build"]
