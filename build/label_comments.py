@@ -47,7 +47,7 @@ For each comment return one JSON object with these keys:
     (Spanish, English, "I didn't understand anything", subtitles, "speak English")
 - mentions_politics: true if it refers to politics, ICE, immigration policy, a politician,
     patriotism or "what America is"
-- defends_artist: true if it defends the artist or the show against critics or haters
+- defends_artist: true if it defends the artist or the show against critics or haters (simple praise is false)
 - reason: at most 12 words explaining the hostility label
 
 Rules:
@@ -72,7 +72,6 @@ def label_batch(rows) -> list[dict]:
         messages=[{"role": "user", "content": PROMPT.format(
             artist=first.artist, year=first.superbowl_year, comments=comments)}],
         response_format={"type": "json_object"},
-        temperature=0,
         num_retries=3,
     ).choices[0].message.content
     ids = {r.comment_id for r in rows}
