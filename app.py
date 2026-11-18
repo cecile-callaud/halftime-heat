@@ -154,37 +154,68 @@ def run_sql(query: str) -> str:
     return json.dumps(_run(query), default=str, ensure_ascii=False)
 
 
+LATINO_SHOWS = {"Bad Bunny", "Shakira & J.Lo"}
+CHART_THEME = {
+    "background": "transparent",
+    "view": {"stroke": None},
+    "font": "Inter, system-ui, sans-serif",
+    "title": {"color": "#f4f1e8", "fontSize": 15, "font": "Teko, sans-serif", "anchor": "start"},
+    "axis": {"labelColor": "#c9d4c4", "titleColor": "#c9d4c4", "gridColor": "#ffffff1f",
+             "domainColor": "#ffffff55", "tickColor": "#ffffff55", "labelFontSize": 11},
+    "legend": {"labelColor": "#c9d4c4", "titleColor": "#c9d4c4"},
+}
+
+
+def _label(column: str) -> str:
+    """pct_mentions_language -> '% mentions language'."""
+    names = {"n": "comments", "superbowl_year": "Super Bowl", "like_count": "likes"}
+    return names.get(column, column.replace("pct_", "% ").replace("_", " "))
+
+
 @function_tool(tool_input_guardrails=[valid_enum_values])
-def show_chart(query: str, mark: str, x: str, y: str, title: str, color: str = "") -> str:
-    """Run a query and show its result to the user as a chart. Use it once per answer
-    when a comparison across artists or years is clearer as a picture.
+def show_chart(query: str, mark: str, x: str, y: str, title: str,
+               y_label: str = "", color: str = "") -> str:
+    """Run a query and show its result to the user as a chart. Bars by artist are
+    colored automatically: the two Latino-headlined shows in orange, the others in grey.
 
     Args:
         query: A DuckDB SELECT query returning the columns named in x, y and color.
         mark: "bar" for comparisons across artists, "line" for trends over years.
         x: Column for the x axis (e.g. "artist" or "superbowl_year").
         y: Numeric column for the y axis (e.g. "pct_hostile").
-        title: Short chart title, with the unit.
-        color: Optional column to color or group by.
+        title: Short chart title in plain words.
+        y_label: Axis label in plain words with the unit, e.g. "% of comments".
+        color: Optional column to split by (e.g. "hostility"). Never the same column as x.
     """
     result = _run(query)
     if "error" in result:
         return json.dumps(result)
     values = [dict(zip(result["columns"], r)) for r in result["rows"]]
+    if color == x:
+        color = ""
     missing = [c for c in (x, y, color) if c and c not in result["columns"]]
     if missing:
         return json.dumps({"error": f"Columns {missing} not in the result {result['columns']}."})
     x_type = "ordinal" if mark == "line" or x == "superbowl_year" else "nominal"
     encoding = {
-        "x": {"field": x, "type": x_type, "sort": None if mark == "line" else "-y"},
-        "y": {"field": y, "type": "quantitative"},
+        "x": {"field": x, "type": x_type, "sort": None if mark == "line" else "-y",
+              "title": None if x == "artist" else _label(x), "axis": {"labelAngle": -35}},
+        "y": {"field": y, "type": "quantitative", "title": y_label or _label(y)},
         "tooltip": [{"field": c} for c in result["columns"]],
     }
     if color:
-        encoding["color"] = {"field": color, "type": "nominal"}
+        encoding["color"] = {"field": color, "type": "nominal", "title": _label(color),
+                             "scale": {"scheme": "set2"}}
+    elif x == "artist":
+        encoding["color"] = {"condition": {"test": f"indexof({list(LATINO_SHOWS)}, datum.artist) >= 0",
+                                           "value": "#ff7a1a"}, "value": "#8f9c8c"}
+    else:
+        encoding["color"] = {"value": "#ffb627"}
     spec = {"$schema": "https://vega.github.io/schema/vega-lite/v5.json", "title": title,
-            "width": "container", "data": {"values": values},
-            "mark": {"type": "line" if mark == "line" else "bar", "point": mark == "line", "tooltip": True},
+            "width": "container", "height": 260, "autosize": {"type": "fit", "contains": "padding"},
+            "config": CHART_THEME, "data": {"values": values},
+            "mark": {"type": "line" if mark == "line" else "bar", "point": mark == "line",
+                     "tooltip": True, **({} if mark == "line" else {"cornerRadiusEnd": 3})},
             "encoding": encoding}
     return json.dumps({"chart": spec, "rows": len(values)}, default=str, ensure_ascii=False)
 
@@ -214,7 +245,8 @@ How to work:
 - Always end with one line "Caveat:" naming the main limit for this answer (relevance-ranked
   sample, moderation, label noise, small n, or different comment ages).
 
-Answer in the user's language, in short paragraphs. Write numbers as plain text (n = 1,234), never LaTeX or $ signs. Do not mention table or tool names
+Answer in the user's language, in short paragraphs. Write numbers as plain text (n = 1,234), never LaTeX or $ signs. Use n only for a number of comments, never for likes. Stay neutral: no words like "predictable" or "troubled" unless the data shows it.
+Never write column names, SQL or code in the answer: say "comments about the language", "likes". Do not mention table or tool names
 unless asked.
 
 DuckDB patterns that work here:

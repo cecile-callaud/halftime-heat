@@ -5,137 +5,199 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Halftime Heat</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/vega@5"></script>
-<script src="https://cdn.jsdelivr.net/npm/vega-lite@5"></script>
-<script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega@5.30.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-lite@5.21.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-embed@6.26.0"></script>
 <style>
   :root {
-    --bg: #0c1220; --panel: #131b2e; --line: #24304a; --text: #e8ecf4; --muted: #8e9ab3;
-    --heat: #ff6b35; --gold: #f5c542; --cool: #4cc9f0; --ok: #7bd389;
+    --turf: #12452a; --turf-2: #0f3c24; --chalk: #f4f1e8; --muted: #b9c7b4;
+    --board: #0d1210; --board-line: #2b3a30; --amber: #ffb627; --heat: #ff7a1a; --cool: #7fd1ff;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 Inter, system-ui, sans-serif; }
-  body::before { /* yard lines */
-    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .05;
-    background: repeating-linear-gradient(90deg, #fff 0 1px, transparent 1px 10%);
+  html { background: var(--turf-2); }
+  body {
+    margin: 0; color: var(--chalk); font: 15px/1.55 Inter, system-ui, sans-serif; min-height: 100vh;
+    /* mowed stripes + 10-yard chalk lines */
+    background:
+      repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), #ffffff2e calc(10% - 2px) 10%),
+      repeating-linear-gradient(90deg, var(--turf) 0 5%, var(--turf-2) 5% 10%);
+    background-attachment: fixed;
   }
-  .wrap { max-width: 940px; margin: 0 auto; padding: 32px 16px 140px; position: relative; }
-  header h1 { font: 44px/1 "Archivo Black", sans-serif; margin: 0; letter-spacing: -.5px; }
-  header h1 span { color: var(--heat); }
-  .tagline { color: var(--muted); font-size: 17px; margin: 10px 0 24px; max-width: 680px; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
-  .card h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--gold); }
-  .card p, .card ul { margin: 0; color: var(--muted); font-size: 14px; }
-  .card ul { padding-left: 18px; }
-  .scoreboard { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 6px; }
-  .scoreboard span { font: 12px "JetBrains Mono", monospace; padding: 4px 8px; border-radius: 6px;
-                     background: #0a0f1b; border: 1px solid var(--line); color: var(--muted); }
-  .scoreboard span.hot { color: var(--heat); border-color: var(--heat); }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 8px; }
-  .chip { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 999px;
-          padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
-  .chip:hover { border-color: var(--heat); color: var(--heat); }
-  .note { font-size: 12px; color: var(--muted); }
-  #log { margin-top: 28px; display: flex; flex-direction: column; gap: 18px; }
-  .msg { border-radius: 12px; padding: 14px 16px; }
-  .user { align-self: flex-end; background: #1d2a46; max-width: 80%; }
-  .bot { background: var(--panel); border: 1px solid var(--line); }
-  .bot .answer p:first-child { margin-top: 0; }
-  .bot .answer p:last-child { margin-bottom: 0; }
-  .bot blockquote { border-left: 3px solid var(--heat); margin: 8px 0; padding: 2px 12px; color: #c9d1e3; }
-  .vega-embed { width: 100%; }
-  .chart { background: #fff; border-radius: 10px; padding: 10px; margin-top: 12px; }
-  details { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 8px; }
-  summary { cursor: pointer; color: var(--muted); font-size: 13px; }
-  .call { margin: 10px 0; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 28px 16px 150px; }
+
+  /* Jumbotron header */
+  .jumbo { background: var(--board); border: 3px solid #1d2620; border-radius: 16px; padding: 22px 22px 18px;
+           box-shadow: 0 0 0 6px #0a0d0b, 0 18px 40px #0008; position: relative; overflow: hidden; }
+  .jumbo::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+                  background: radial-gradient(#ffffff0a 1px, transparent 1.5px) 0 0 / 4px 4px; }
+  .kicker { font: 600 18px/1 Teko, sans-serif; letter-spacing: 3px; color: var(--amber); text-transform: uppercase; }
+  h1 { font: 700 76px/.9 Teko, sans-serif; margin: 6px 0 6px; letter-spacing: 1px; text-transform: uppercase; }
+  h1 span { color: var(--heat); text-shadow: 0 0 18px #ff7a1a66; }
+  .tagline { color: var(--muted); font-size: 16px; margin: 0; max-width: 640px; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 18px; }
+  .card { border: 1px solid var(--board-line); border-radius: 10px; padding: 12px 14px; background: #121a15; }
+  .card h3 { margin: 0 0 4px; font: 600 17px/1.1 Teko, sans-serif; letter-spacing: 1.5px; color: var(--amber); text-transform: uppercase; }
+  .card p, .card ul { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .card ul { padding-left: 16px; }
+
+  /* Season tiles */
+  .section-title { font: 600 20px/1 Teko, sans-serif; letter-spacing: 2px; text-transform: uppercase;
+                   margin: 26px 0 10px; color: var(--chalk); text-shadow: 0 1px 0 #0006; }
+  .tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .tile { background: var(--board); border: 1px solid var(--board-line); border-radius: 10px; padding: 8px 10px;
+          cursor: pointer; text-align: left; color: var(--chalk); font: inherit; transition: transform .12s, border-color .12s; }
+  .tile:hover { transform: translateY(-2px); border-color: var(--amber); }
+  .tile .num { font: 700 26px/1 Teko, sans-serif; color: var(--amber); }
+  .tile .yr { font: 500 11px "JetBrains Mono", monospace; color: var(--muted); float: right; margin-top: 4px; }
+  .tile .who { font-size: 12.5px; display: block; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile.latino { border-color: #ff7a1a88; }
+  .tile.latino .num { color: var(--heat); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { background: #0d1210d9; color: var(--chalk); border: 1px solid var(--board-line); border-radius: 999px;
+          padding: 7px 13px; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+  .chip:hover { border-color: var(--heat); color: #ffd1b0; }
+  .note { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+
+  /* Conversation */
+  #log { margin-top: 26px; display: flex; flex-direction: column; gap: 18px; }
+  .user { align-self: flex-end; max-width: 80%; background: var(--chalk); color: #10241a; font-weight: 500;
+          border-radius: 14px 14px 4px 14px; padding: 10px 14px; box-shadow: 0 6px 18px #0005; }
+  .bot { background: var(--board); border: 3px solid #1d2620; border-radius: 14px; box-shadow: 0 0 0 4px #0a0d0b, 0 14px 30px #0007; overflow: hidden; }
+  .bot .bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 16px;
+              background: linear-gradient(90deg, #1b2a20, #101814); border-bottom: 1px solid var(--board-line);
+              font: 600 16px/1 Teko, sans-serif; letter-spacing: 2px; text-transform: uppercase; color: var(--amber); }
+  .bot .bar .live { color: var(--heat); }
+  .bot .bar .live::before { content: "● "; animation: blink 1.2s infinite; }
+  .bot .body { padding: 14px 18px 16px; }
+  .answer p:first-child { margin-top: 0; }
+  .answer p:last-child { margin-bottom: 0; }
+  .answer strong { color: #fff; }
+  .answer ul, .answer ol { padding-left: 20px; }
+  .answer blockquote { border-left: 3px solid var(--heat); margin: 10px 0; padding: 2px 12px; color: #e3ddc9; font-style: italic; }
+  .answer .caveat { color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--board-line); padding-top: 10px; }
+  .chart { margin-top: 14px; padding: 12px 12px 6px; border: 1px solid var(--board-line); border-radius: 10px; background: #111814; }
+  .vega-embed { width: 100%; display: block; }
+  .vega-embed summary { display: none; }
+
+  details.work { margin-top: 14px; border-top: 1px dashed var(--board-line); padding-top: 8px; }
+  details.work > summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .call { margin: 12px 0; }
   .call .name { font: 500 12px "JetBrains Mono", monospace; color: var(--cool); }
-  pre { background: #0a0f1b; border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow-x: auto;
-        font: 12px/1.5 "JetBrains Mono", monospace; color: #cfd6e6; white-space: pre-wrap; margin: 4px 0; }
+  pre { background: #070a08; border: 1px solid var(--board-line); border-radius: 8px; padding: 10px; overflow-x: auto;
+        font: 12px/1.5 "JetBrains Mono", monospace; color: #d6e0d2; white-space: pre-wrap; margin: 4px 0; }
   table { border-collapse: collapse; font: 12px "JetBrains Mono", monospace; margin: 4px 0; display: block; overflow-x: auto; }
-  th, td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; max-width: 420px; }
-  th { color: var(--gold); }
+  th, td { border: 1px solid var(--board-line); padding: 4px 8px; text-align: left; max-width: 420px; }
+  th { color: var(--amber); }
   .err { color: var(--heat); }
+
+  /* Loading football */
+  .loading { display: flex; align-items: center; gap: 14px; color: var(--muted); }
+  .ball { width: 46px; height: 28px; animation: spin 1.1s cubic-bezier(.5,.1,.5,.9) infinite; flex: none; }
+  @keyframes spin { 0% { transform: rotate(-25deg) translateY(0); } 50% { transform: rotate(155deg) translateY(-6px); } 100% { transform: rotate(335deg) translateY(0); } }
+  @keyframes blink { 50% { opacity: .2; } }
+
+  /* Input */
   form { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 16px 18px;
-         background: linear-gradient(transparent, var(--bg) 30%); }
-  form .bar { max-width: 940px; margin: 0 auto; display: flex; gap: 8px; }
-  input { flex: 1; background: var(--panel); border: 1px solid var(--line); color: var(--text);
-          border-radius: 10px; padding: 13px 14px; font: inherit; min-width: 0; }
-  input:focus { outline: none; border-color: var(--heat); }
-  button.send { background: var(--heat); color: #0c1220; border: 0; border-radius: 10px; padding: 0 18px;
-                font: 600 14px Inter, sans-serif; cursor: pointer; }
-  button.send:disabled { opacity: .5; }
-  .thinking { color: var(--muted); font-style: italic; }
-  @media (max-width: 600px) { header h1 { font-size: 34px; } .user { max-width: 92%; } }
+         background: linear-gradient(transparent, #0b2a18 35%); }
+  form .inner { max-width: 960px; margin: 0 auto; display: flex; gap: 8px; }
+  input { flex: 1; min-width: 0; background: var(--board); border: 2px solid var(--board-line); color: var(--chalk);
+          border-radius: 12px; padding: 13px 14px; font: inherit; }
+  input:focus { outline: none; border-color: var(--amber); }
+  button.send { background: var(--heat); color: #1a0d03; border: 0; border-radius: 12px; padding: 0 22px;
+                font: 700 20px/1 Teko, sans-serif; letter-spacing: 1.5px; text-transform: uppercase; cursor: pointer; }
+  button.send:disabled { opacity: .5; cursor: wait; }
+
+  @media (max-width: 760px) { .tiles { grid-template-columns: repeat(3, 1fr); } h1 { font-size: 56px; } }
+  @media (max-width: 420px) { .tiles { grid-template-columns: repeat(2, 1fr); } .user { max-width: 92%; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
+  <header class="jumbo">
+    <div class="kicker">YouTube comments · Super Bowl halftime 2015–2026</div>
     <h1>Halftime <span>Heat</span></h1>
-    <p class="tagline">Was the internet harsher on Bad Bunny's Spanish-language halftime show than on the
-      eleven before it? Ask questions about 14,784 YouTube comments under every Super Bowl halftime show
-      from 2015 to 2026.</p>
-
+    <p class="tagline">Was the internet harsher on Bad Bunny's Spanish-language show than on the eleven before it?
+      Ask anything about 14,784 top YouTube comments under every halftime show since 2015.</p>
     <div class="cards">
       <div class="card"><h3>What it explores</h3>
-        <p>The most relevant comments under each official NFL halftime video, labeled for language,
-          sentiment, hostility, identity attacks, politics and talk about the show's language.</p></div>
+        <p>The most relevant comments under each official NFL halftime video, read by an AI for hostility,
+          identity attacks, politics and talk about the show's language.</p></div>
       <div class="card"><h3>Who it's for</h3>
-        <p>Journalists, music and culture researchers, and students curious how audience backlash
-          against artists plays out online, and how much of it is about identity versus the music.</p></div>
+        <p>Journalists, culture researchers and students curious how online backlash works, and whether it's
+          about the music or about who is on stage.</p></div>
       <div class="card"><h3>How to use it</h3>
-        <ul><li>Ask in plain English or French.</li>
-          <li>Name artists however you like ("JLo", "Benito", "Riri").</li>
-          <li>Open "Show work" to see every SQL query.</li></ul></div>
+        <ul><li>Ask in English or French.</li><li>Say "JLo", "Benito", "Riri": it knows.</li>
+          <li>Open "Show work" to see the SQL.</li></ul></div>
       <div class="card"><h3>What it can't tell you</h3>
-        <p>What "Americans" think. This is YouTube's top ~1,200 comments per video, after moderation.
-          It will say so when a question goes beyond the data.</p></div>
+        <p>What "Americans" think. These are YouTube's top ~1,200 comments per video, after moderation.
+          It will say when a question goes past the data.</p></div>
     </div>
-
-    <div class="scoreboard" id="board"></div>
-
-    <div class="chips" id="chips"></div>
-    <p class="note">Content note: answers quote real comments, some of which are offensive.</p>
   </header>
+
+  <div class="section-title">Pick a season</div>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="section-title">Or run a play</div>
+  <div class="chips" id="chips"></div>
+  <p class="note">Content note: answers quote real comments, some of which are offensive.</p>
 
   <div id="log"></div>
 </div>
 
 <form id="form">
-  <div class="bar">
+  <div class="inner">
     <input id="q" autocomplete="off" placeholder="Ask about the comments…">
-    <button class="send" id="send">Ask</button>
+    <button class="send" id="send">Snap</button>
   </div>
 </form>
 
 <script>
-const SHOWS = ["2015 Katy Perry","2016 Coldplay","2017 Lady Gaga","2018 Justin Timberlake","2019 Maroon 5",
-  "2020 Shakira & J.Lo","2021 The Weeknd","2022 Dr. Dre","2023 Rihanna","2024 Usher","2025 Kendrick Lamar","2026 Bad Bunny"];
-const HOT = ["2020 Shakira & J.Lo", "2026 Bad Bunny"];
+const SHOWS = [
+  ["XLIX", 2015, "Katy Perry"], ["50", 2016, "Coldplay"], ["LI", 2017, "Lady Gaga"],
+  ["LII", 2018, "Justin Timberlake"], ["LIII", 2019, "Maroon 5"], ["LIV", 2020, "Shakira & J.Lo"],
+  ["LV", 2021, "The Weeknd"], ["LVI", 2022, "Dr. Dre"], ["LVII", 2023, "Rihanna"],
+  ["LVIII", 2024, "Usher"], ["LIX", 2025, "Kendrick Lamar"], ["LX", 2026, "Bad Bunny"],
+];
+const LATINO = ["Shakira & J.Lo", "Bad Bunny"];
 const SAMPLES = [
   "Were comments on Bad Bunny's show more xenophobic than on the other 11 shows?",
+  "What share of comments mention the language of the show, for each artist?",
   "Did hostile comments about Bad Bunny get more likes than friendly ones?",
-  "Compare Shakira & J.Lo in 2020 with Bad Bunny in 2026: language complaints, politics, identity attacks.",
-  "What share of comments are in Spanish for each show?",
+  "Compare Shakira & J.Lo in 2020 with Bad Bunny in 2026: language, politics, identity attacks.",
   "Is the hate about the music or about who he is?",
   "Do Americans think Bad Bunny should not have performed?",
 ];
-document.getElementById("board").innerHTML =
-  SHOWS.map(s => `<span class="${HOT.includes(s) ? "hot" : ""}">${s}</span>`).join("");
+const LOADING = ["Reviewing the tape…", "Checking the play clock…", "Calling the play…", "Reading the comments…"];
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const FOOTBALL = `<svg class="ball" viewBox="0 0 46 28" aria-hidden="true">
+  <ellipse cx="23" cy="14" rx="22" ry="13" fill="#8a4a22" stroke="#4d260f" stroke-width="1.5"/>
+  <path d="M5 8 Q2 14 5 20 M41 8 Q44 14 41 20" stroke="#f4f1e8" stroke-width="2" fill="none"/>
+  <path d="M14 14 H32" stroke="#f4f1e8" stroke-width="2"/>
+  <path d="M17 11 V17 M20 11 V17 M23 11 V17 M26 11 V17 M29 11 V17" stroke="#f4f1e8" stroke-width="1.6"/></svg>`;
+
+const tiles = document.getElementById("tiles");
+for (const [num, yr, who] of SHOWS) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "tile" + (LATINO.includes(who) ? " latino" : "");
+  b.innerHTML = `<span class="yr">${yr}</span><span class="num">${num}</span><span class="who">${esc(who)}</span>`;
+  b.onclick = () => ask(`How did YouTube commenters react to ${who}'s ${yr} halftime show compared with the other shows?`);
+  tiles.appendChild(b);
+}
 const chips = document.getElementById("chips");
-SAMPLES.forEach(s => {
+for (const s of SAMPLES) {
   const b = document.createElement("button");
   b.type = "button"; b.className = "chip"; b.textContent = s;
-  b.onclick = () => { document.getElementById("q").value = s; ask(); };
+  b.onclick = () => ask(s);
   chips.appendChild(b);
-});
+}
 
 let sessionId = null;
 const log = document.getElementById("log");
-const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 function renderResult(raw) {
   let r; try { r = JSON.parse(raw); } catch { return `<pre>${esc(String(raw).slice(0, 3000))}</pre>`; }
@@ -153,40 +215,57 @@ function renderResult(raw) {
 function renderCall(c) {
   const args = c.args.query ? `<pre>${esc(c.args.query)}</pre>`
              : Object.keys(c.args).length ? `<pre>${esc(JSON.stringify(c.args))}</pre>` : "";
-  const brief = ["read_mappings", "read_glossary"].includes(c.name)
-    ? `<div class="note">${c.name === "read_glossary" ? "Read the glossary of definitions and limits." : "Read the table and column descriptions."}</div>`
-    : renderResult(c.result);
+  const brief = c.name === "read_mappings" ? `<div class="note">Read the table and column descriptions.</div>`
+              : c.name === "read_glossary" ? `<div class="note">Read the glossary of definitions and limits.</div>`
+              : renderResult(c.result);
   return `<div class="call"><div class="name">${esc(c.agent)} → ${esc(c.name)}</div>${args}${brief}</div>`;
 }
 
-async function ask() {
-  const input = document.getElementById("q"), send = document.getElementById("send");
-  const message = input.value.trim(); if (!message) return;
-  input.value = ""; send.disabled = true;
-  log.insertAdjacentHTML("beforeend", `<div class="msg user">${esc(message)}</div>`);
+function botCard(label) {
   const bot = document.createElement("div");
-  bot.className = "msg bot"; bot.innerHTML = `<div class="thinking">Reading the comments…</div>`;
-  log.appendChild(bot); bot.scrollIntoView({behavior: "smooth"});
+  bot.className = "bot";
+  bot.innerHTML = `<div class="bar"><span>Halftime Heat</span><span class="live">${label}</span></div><div class="body"></div>`;
+  log.appendChild(bot);
+  return bot;
+}
+
+async function ask(text) {
+  const input = document.getElementById("q"), send = document.getElementById("send");
+  const message = (text ?? input.value).trim(); if (!message) return;
+  input.value = ""; send.disabled = true;
+  log.insertAdjacentHTML("beforeend", `<div class="user">${esc(message)}</div>`);
+  const bot = botCard("Live");
+  const body = bot.querySelector(".body");
+  let i = 0;
+  body.innerHTML = `<div class="loading">${FOOTBALL}<span>${LOADING[0]}</span></div>`;
+  const ticker = setInterval(() => { const s = body.querySelector(".loading span"); if (s) s.textContent = LOADING[++i % LOADING.length]; }, 2200);
+  bot.scrollIntoView({behavior: "smooth", block: "start"});
   try {
     const res = await fetch("/chat", {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({message, session_id: sessionId})});
     const data = await res.json();
     sessionId = data.session_id;
-    bot.innerHTML = `<div class="answer">${marked.parse(data.response || "")}</div>`;
+    bot.querySelector(".live").textContent = "Final";
+    body.innerHTML = `<div class="answer">${marked.parse(data.response || "")}</div>`;
+    body.querySelectorAll(".answer p").forEach(p => { if (/^caveat/i.test(p.textContent.trim())) p.className = "caveat"; });
     for (const c of data.tool_calls.filter(c => c.name === "show_chart")) {
       try {
         const r = JSON.parse(c.result);
-        if (r.chart) { const div = document.createElement("div"); div.className = "chart";
-          bot.appendChild(div); vegaEmbed(div, r.chart, {actions: false}); }
+        if (r.chart) {
+          const div = document.createElement("div"); div.className = "chart"; body.appendChild(div);
+          vegaEmbed(div, r.chart, {actions: false, renderer: "svg"});
+        }
       } catch {}
     }
     if (data.tool_calls.length) {
-      bot.insertAdjacentHTML("beforeend",
-        `<details><summary>Show work (${data.tool_calls.length} tool calls)</summary>${data.tool_calls.map(renderCall).join("")}</details>`);
+      body.insertAdjacentHTML("beforeend",
+        `<details class="work"><summary>Show work (${data.tool_calls.length} tool calls)</summary>${data.tool_calls.map(renderCall).join("")}</details>`);
     }
   } catch (e) {
-    bot.innerHTML = `<span class="err">Request failed: ${esc(e)}</span>`;
+    bot.querySelector(".live").textContent = "Flag";
+    body.innerHTML = `<span class="err">Request failed: ${esc(e)}</span>`;
   }
+  clearInterval(ticker);
   send.disabled = false; input.focus();
 }
 document.getElementById("form").onsubmit = e => { e.preventDefault(); ask(); };
