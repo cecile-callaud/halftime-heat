@@ -1,5 +1,6 @@
 """Halftime Heat: a Text2SQL agent over YouTube comments on Super Bowl halftime shows."""
 
+import asyncio
 import json
 import os
 import re
@@ -245,7 +246,7 @@ How to work:
 - Always end with one line "Caveat:" naming the main limit for this answer (relevance-ranked
   sample, moderation, label noise, small n, or different comment ages).
 
-Answer in the user's language, in short paragraphs. Write numbers as plain text (n = 1,234), never LaTeX or $ signs. Use n only for a number of comments, never for likes. Stay neutral: no words like "predictable" or "troubled" unless the data shows it.
+Answer in the user's language, in short paragraphs. Write numbers with digits (3.9%, n = 1,234), never in words, never LaTeX or $ signs. Use n only for a number of comments, never for likes. Stay neutral: no words like "predictable" or "troubled" unless the data shows it.
 Never write column names, SQL or code in the answer: say "comments about the language", "likes". Do not mention table or tool names
 unless asked.
 
@@ -273,6 +274,26 @@ agent = Agent(
     model_settings=ModelSettings(extra_args={"vertex_location": "global"}),
     tools=[read_mappings, get_enum_values, read_glossary, run_sql, show_chart],
 )
+
+
+async def _run_with_retry(message: str, session, hooks):
+    """Vertex answers 429 when called too fast: wait and try again, up to 4 times."""
+    for attempt in range(4):
+        try:
+            return await Runner.run(agent, message, session=session, hooks=hooks, max_turns=MAX_TURNS)
+        except Exception as e:
+            if "RateLimit" not in type(e).__name__ or attempt == 3:
+                raise
+            await asyncio.sleep(15 * (attempt + 1))
+
+
+async def run_agent(message: str, session, hooks) -> str:
+    """Run the agent; if it stops without writing an answer, ask it once to finish."""
+    result = await _run_with_retry(expand(message), session, hooks)
+    if not (result.final_output or "").strip():
+        result = await _run_with_retry("Run the queries you need, then write your final answer.",
+                                       session, hooks)
+    return result.final_output
 
 
 class RecordToolCalls(RunHooks):
@@ -312,9 +333,7 @@ async def chat(request: ChatRequest):
     session = SQLiteSession(session_id, SESSIONS_DB)
     hooks = RecordToolCalls()
     try:
-        result = await Runner.run(agent, expand(request.message), session=session,
-                                  hooks=hooks, max_turns=MAX_TURNS)
-        response = result.final_output
+        response = await run_agent(request.message, session, hooks)
     except Exception as e:  # e.g. MaxTurnsExceeded: still return the work done
         print(f"Agent error: {e!r}", flush=True)
         response = f"Sorry, I could not finish this one ({type(e).__name__}). Try a narrower question."

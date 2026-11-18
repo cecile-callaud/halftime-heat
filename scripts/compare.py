@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import litellm
-from agents import Agent, ModelSettings, Runner, function_tool
+from agents import Agent, ModelSettings, Runner, SQLiteSession, function_tool
 
 import app
 
@@ -82,8 +82,11 @@ async def main(indexes: list[int]):
     for i in indexes:
         q = QUESTIONS[i]
         print(f"[{i}] {q}")
+        await asyncio.sleep(20)  # stay under the Vertex rate limit
         plain, plain_calls = await traced(baseline, q)
-        ours, our_calls = await traced(app.agent, app.expand(q))
+        hooks = app.RecordToolCalls()
+        ours = await app.run_agent(q, SQLiteSession(f"compare-{i}"), hooks)
+        our_calls = hooks.tool_calls
         out += [
             f"\n## Q{i}. {q}\n",
             "### No tools, no system prompt\n", no_tools(q), "\n",

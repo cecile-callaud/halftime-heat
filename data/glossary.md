@@ -10,6 +10,9 @@ Terms people use, and what they mean in this database.
 - **Hate that is about the person, not the music**: `hostility IN ('personal_insult', 'identity_attack')`.
 - **Just disliked the music**: `hostility = 'music_critique'`.
 - **Comments about the language** ("speak English", "I didn't understand"): `mentions_language`.
+  Many of them are praise ("I understood 2% but felt 100%").
+- **Complaints about the language**: `mentions_language AND (sentiment = 'negative' OR hostility <> 'none')`.
+  Never call all `mentions_language` comments complaints.
 - **Political comments** (ICE, Trump, "this is America"): `mentions_politics`.
 - **Did the public validate it / endorse it?**: compare `like_count` of the comments. Report the median
   and the share of all likes (`sum(like_count)`), not only the mean: a few viral comments dominate.
