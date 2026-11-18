@@ -841,6 +841,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "duckdb" },
     { name = "fastapi" },
+    { name = "google-auth" },
     { name = "openai-agents", extra = ["litellm"] },
     { name = "uvicorn" },
 ]
@@ -856,6 +857,7 @@ build = [
 requires-dist = [
     { name = "duckdb", specifier = ">=1.2" },
     { name = "fastapi", specifier = ">=0.115" },
+    { name = "google-auth", specifier = ">=2.62.2" },
     { name = "openai-agents", extras = ["litellm"], specifier = ">=0.4" },
     { name = "uvicorn", specifier = ">=0.30" },
 ]

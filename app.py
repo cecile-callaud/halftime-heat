@@ -316,6 +316,7 @@ async def chat(request: ChatRequest):
                                   hooks=hooks, max_turns=MAX_TURNS)
         response = result.final_output
     except Exception as e:  # e.g. MaxTurnsExceeded: still return the work done
+        print(f"Agent error: {e!r}", flush=True)
         response = f"Sorry, I could not finish this one ({type(e).__name__}). Try a narrower question."
     return ChatResponse(response=response, session_id=session_id, tool_calls=hooks.tool_calls)
 
